@@ -1,6 +1,6 @@
-# course Advanced Population and Community Ecology (APCE) -  2025
+# course Advanced Population and Community Ecology (APCE) -  2026
 # Spatial analysis in R
-# Han Olff nov 2025
+# Han Olff Dec 2026
 
 
 #--------------------------01 Set up the environment ----
