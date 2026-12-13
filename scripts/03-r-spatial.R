@@ -427,39 +427,89 @@ all_maps_aoi2
 
 ggsave("./figures/all_maps_aoi2.png", width = 297, height = 210, units = "mm",dpi=300)
 
-
-
-
 #########################
-# extract your the values of the different raster layers to the points
-
+# extract  the values of all raster layers in all_maps_aoi2 to the random points
+elevation_points <- terra::extract(elevation_aoi2, rpoints_utm)
+rainfall_points <- terra::extract(rainfall_aoi2, rpoints_utm)
+hills_points <- terra::extract(hills_aoi2, rpoints_utm)
+valleys_points <- terra::extract(valleys_aoi2, rpoints_utm)
+valleys_points <- terra::extract(valleys_aoi2, rpoints_utm)
+dist2river_points <- terra::extract(distance2river_aoi2, rpoints_utm)
+coreprotectedareas_points <- terra::extract(core_protected_areas_aoi2, rpoints_utm)
+cec_points <- terra::extract(cec_aoi2, rpoints_utm)
+firefreq_points <- terra::extract(firefreq_aoi2, rpoints_utm)
+woody_points <- terra::extract(woody_aoi2, rpoints_utm)
 
 # merge the different variable into a single table
 # use woody biomass as the last variable
+# remove the [,2] part from the variable names and save as a tibble
+pointdata <- cbind(elevation_points[,2], rainfall_points[,2], hills_points[,2], valleys_points[,2],
+                   dist2river_points[,2], coreprotectedareas_points[,2], cec_points[,2],
+                   firefreq_points[,2], woody_points[,2]) |> 
+              as_tibble(pointdata)
+names(pointdata) <- c("elevation", "rainfall", "hills", "valleys",
+                    "distance2river", "core_protected_areas", "cec",
+                    "FireFreq", "woody_tba")
+pointdata <- pointdata[complete.cases(pointdata),]
+write_csv(pointdata,"G:/Shared drives/_Org OlffLab/Teaching/APCE/_general/APCE2026GIS/_MyData/pointdata.csv")
 
+
+#########################
 # plot how woody cover is predicted by different variables
 # Create a correlation panel plot
+library(psych)
+psych::pairs.panels(
+  pointdata ,
+  method = "pearson",     # Correlation method (use "spearman" for rank correlation)
+  hist.col = "lightblue",  # Color for histograms
+  density = TRUE,          # Add density plots
+  ellipses = F,         # Add correlation ellipses
+  lm = TRUE,                # Add linear regression lines
+  stars=T
+)
 
 # make long format
+names(pointdata)
+pointdata_long<-pivot_longer(data=pointdata,
+                             cols = elevation:FireFreq, # all except woody
+                             names_to ="pred_var",
+                             values_to = "pred_val")
+pointdata_long
 
 # panel plot
+ggplot(data=pointdata_long, mapping=aes(x=pred_val,y=woody_tba,group=pred_var)) +
+  geom_point() +
+  geom_smooth() +
+  ylim(0,40) +
+  facet_wrap(~pred_var,scales="free") 
+
+ggsave("./figures/woody_tba_vs_predictors.png", width = 297, height = 210, units = "mm",dpi=300)
 
 # do a pca
 # Load the vegan package
 library(vegan)
-# Perform PCA using the rda() function
-
+# Perform PCA using the rda() function, but remove the response variable woody_tba from the analysis
+# this explores the linear correlation structure of the predictor variables
+pca_result <- vegan::rda(pointdata |> dplyr::select(-woody_tba),
+                         scale = TRUE)
 # Display a summary of the PCA
 summary(pca_result)
 
 # Plot the PCA
-
+plot(pca_result, scaling = 2, type="n", xlab="",ylab="")  # Use scaling = 1 for distance preservation, scaling = 2 for correlations
 # Add points for samples
-
+points(pca_result, display = "sites", pch=pointdata$core_protected_areas+1, col = pointdata$hills+1, bg = "blue", cex = 1)
 # Add arrows for variables
-
+arrows(0, 0, scores(pca_result, display = "species")[, 1], scores(pca_result, display = "species")[, 2], 
+       length = 0.1, col = "red")
 # Label the variables with arrows
-
+text(scores(pca_result, display = "species")[, 1], scores(pca_result, display = "species")[, 2], 
+     labels = colnames(pointdata), col = "red", cex = 0.8, pos = 4)
 # Add axis labels and a title
-
+title(main = "PCA Biplot")
+xlabel <- paste("PC1 (", round(pca_result$CA$eig[1] / sum(pca_result$CA$eig) * 100, 1), "%)", sep = "")
+ylabel <- paste("PC2 (", round(pca_result$CA$eig[2] / sum(pca_result$CA$eig) * 100, 1), "%)", sep = "")
+title(xlab=xlabel)
+title(ylab=ylabel)
 # add contours for woody cover
+vegan::ordisurf(pca_result, pointdata$woody_tba, add = TRUE, col = "green4") 
