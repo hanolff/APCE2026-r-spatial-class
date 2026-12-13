@@ -89,7 +89,7 @@ coords <- rbind(
 g <- semPlot::semPlotModel(leaf_n.fit)
 node_order <- as.character(g@Vars$name)
 
-# Reorder coords to that exact order; sanity-check all nodes exist
+# Reorder coords to that exact order; sanity-check all nodes exist 
 missing <- setdiff(node_order, rownames(coords))
 if (length(missing)) stop("Missing coordinates for: ", paste(missing, collapse = ", "))
 coords_ord <- coords[node_order, , drop = FALSE]
